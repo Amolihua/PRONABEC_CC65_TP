@@ -1,0 +1,61 @@
+--- JUSTIFICACION CONCURRENTE DE ANÁLISIS.GO ---
+En analisis.go estamos aplicando programación concurrente avanzada mediante un patrón llamado Map-Reduce Local.
+
+Aquí te desgloso exactamente dónde y cómo se aplica:
+
+1. El Pool de Trabajadores (La Concurrencia Pura)
+¿Dónde está? En el bloque que dice for w := 1; w <= numWorkers; w++ { go func() { ... } }.
+
+¿Cómo funciona? La palabra clave go es la instrucción nativa de Go para lanzar Goroutines (hilos ligeros). En este bucle, estamos invocando a 12 trabajadores que se ejecutan simultáneamente en los diferentes núcleos de tu procesador i7. Mientras un programa normal revisaría 1 fila a la vez, tu código revisa 12 filas al mismo tiempo.
+
+2. El Reparto Seguro del Trabajo (Los Canales / Channels)
+¿Dónde está? En la creación del canal jobs := make(chan []string, 5000) y cuando los trabajadores hacen for fila := range jobs.
+
+¿Cómo funciona? Un solo hilo (el principal) lee el disco duro y "avienta" las filas de texto a este canal (que funciona como una tubería). Los 12 trabajadores están al otro lado de la tubería agarrando filas tan rápido como pueden. El canal en Go garantiza que dos trabajadores nunca agarren la misma fila, repartiendo el millón de datos de forma automática y segura.
+
+3. La Sección Crítica (La Exclusión Mutua)
+¿Dónde está? Al final de la función del trabajador, en las líneas mu.Lock() y mu.Unlock().
+
+¿Cómo funciona? Esto es VITAL para tu informe. Tienes una variable global (totalNulosGlobal). Si los 12 hilos intentaran sumarle +1 al mismo tiempo, la memoria se corrompería (lo que en sistemas operativos se llama Data Race o Condición de Carrera). El sync.Mutex funciona como un candado de un baño: el trabajador 1 pone el candado (Lock), suma sus datos, quita el candado (Unlock) y sale para que el trabajador 2 pueda entrar a anotar los suyos.
+
+4. La Optimización Magistral (El estado local)
+¿Dónde está? En las variables que creamos dentro del trabajador: nulosLocales y filasLocales.
+
+¿Cómo funciona? Si obligamos a los 12 trabajadores a pedir la llave del candado (mu.Lock()) por cada una del millón de filas, el programa sería lentísimo. ¿La solución? Cada trabajador anota sus nulos en una libretita privada (nulosLocales), donde nadie lo interrumpe. Solo pide el candado una única vez al finalizar todo su lote para volcar sus notas a la cuenta global. ¡Por eso te analizó 1.4 millones de filas en solo 2 segundos!
+
+5. La Barrera de Sincronización
+¿Dónde está? En el wg.Wait() casi al final del código.
+
+¿Cómo funciona? Los hilos de Go son tan rápidos e independientes que, si no los frenas, el programa principal se cerraría antes de que terminen de contar. El WaitGroup (wg) es una barrera que le dice al programa: "No imprimas los resultados en pantalla hasta que los 12 trabajadores me confirmen (wg.Done()) que terminaron su trabajo".
+
+Este código demuestra que dominas el paso de mensajes (Canales) y el control de memoria compartida (Mutex).
+
+Justamente es este uso del candado (mu.Lock()) el que ahora debemos simular matemáticamente.
+
+--- JUSTIFICACION CONCURRENTE DE LIMPIEZA-_FINAL.GO ---
+
+Sí, se está aplicando programación concurrente a nivel avanzado. Este código implementa un patrón clásico de sistemas distribuidos llamado Pipeline con Fan-Out / Fan-In.
+
+Aquí tienes la explicación exacta de cómo y dónde ocurre la "magia" concurrente para que la pongas en tu informe:
+
+1. El Productor (Secuencial por seguridad)
+Dónde está: En el bucle for del final de la función main (for { fila, err := lector.Read() ... jobs <- fila }).
+
+Cómo funciona: Un solo hilo (el principal) lee el disco duro. Si pusiéramos a varios hilos a leer el mismo archivo al mismo tiempo, el disco colapsaría tratando de saltar de un sector a otro. Este hilo lee rápido y lanza los datos a un "tubo" (el canal jobs).
+
+2. Fan-Out: El Pool de Workers (Concurrencia Pura)
+Dónde está: En el bucle for w := 1; w <= numWorkers; w++ { go workerLimpieza(...) }.
+
+Cómo funciona: La palabra clave go invoca 12 Goroutines (hilos ligeros) que se ejecutan en paralelo. Los 12 trabajadores están "escuchando" el canal jobs. Apenas llega una fila, un trabajador libre la toma, limpia los nulos y la envía al canal results. Aquí es donde tu procesador i7 usa todos sus núcleos.
+
+3. Fan-In: El Escritor (Exclusión Mutua implícita)
+Dónde está: En el bloque go func() { ... for filaLimpia := range results }().
+
+Cómo funciona: Iniciamos una sola Goroutine dedicada exclusivamente a escribir. Los 12 trabajadores le envían sus resultados terminados a través del canal results. Al tener un solo escritor, garantizamos que dos hilos no intenten escribir texto en el mismo archivo en el mismo milisegundo (lo cual corrompería el CSV).
+
+4. La Sincronización (WaitGroups)
+Dónde está: En el uso de wgWorkers.Wait() y wgWriter.Wait().
+
+Cómo funciona: Go es tan rápido que, si no le decimos que espere, el programa terminaría antes de que los hilos terminen su trabajo. Los sync.WaitGroup actúan como semáforos que dicen: "El programa principal no se cierra hasta que los 12 trabajadores terminen, y luego hasta que el escritor termine de guardar la última letra".
+
+Este diseño demuestra que dominas el paso de mensajes mediante canales (channels) y la sincronización nativa de Go, cumpliendo exactamente con la rúbrica de tu profesor.

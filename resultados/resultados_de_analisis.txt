@@ -1,0 +1,14 @@
+==================================================
+Total de registros analizados: 1389980
+==================================================
+⚠️  Columna 'ID_Convocatoria': 20 nulos (0.00%)
+⚠️  Columna 'Nombre_Convocatoria': 17380 nulos (1.25%)
+✅  Columna 'Pais': 0 nulos (Impecable)
+✅  Columna 'Nivel': 0 nulos (Impecable)
+✅  Columna 'Tipo_Institucion': 0 nulos (Impecable)
+✅  Columna 'Sede': 0 nulos (Impecable)
+✅  Columna 'Institucion': 0 nulos (Impecable)
+⚠️  Columna 'Carrera': 402260 nulos (28.94%)
+⚠️  Columna 'Tipo_Gestion': 5020 nulos (0.36%)
+==================================================
+⏱️ Tiempo de análisis: 2.2202546s
